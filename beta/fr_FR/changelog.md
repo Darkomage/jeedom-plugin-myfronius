@@ -43,6 +43,19 @@ Première version publique.
 - **Widget « Site PV »** (dashboard et mobile) : flux animés, batterie, charges pilotées, indicateurs et pastilles d'état, boutons de pilotage de la batterie, thèmes clair et sombre.
 - **Widget « Borne »** (dashboard et mobile) : état, mode, forçage et réglages de la borne.
 
+## 1.2.0 — 2026-11-27
+
+### Installations à plusieurs onduleurs
+- **Onduleurs supplémentaires** : nouveau champ « Onduleurs supplémentaires (IP) » dans la configuration (un Primo à côté d'un GEN24, par exemple). Chaque onduleur supplémentaire a son équipement « Onduleur » avec une commande « Communication ». Le **Site PV** et la **Batterie** deviennent l'agrégat de tous les onduleurs (production, batterie, maison, taux, surplus, énergies du jour, charges pilotées, bornes, widget) ; le réseau reste celui de l'onduleur principal.
+- **Plusieurs batteries** : dès deux groupes de batteries, un équipement « Groupe batterie » en lecture seule par groupe ; l'équipement « Batterie » reste l'agrégat. Le pilotage Modbus ne concerne que la batterie de l'onduleur principal.
+- **Tolérance aux onduleurs qui dorment** : un onduleur supplémentaire injoignable (Datamanager éteint la nuit) vaut 0 W, avec « Communication » à 0, un seul message dans le log et une relecture par minute ; il ne ralentit pas les autres. Ses équipements restent alimentés s'il se réveille avant ses onduleurs, et son énergie du jour repart de 0 après minuit même s'il dort encore.
+- **Tester la connexion** teste chaque adresse saisie (même avant de sauvegarder) et affiche une ligne par onduleur supplémentaire.
+- À savoir : un changement d'adresse IP crée de nouveaux équipements (IP fixe conseillée), et retirer une adresse de la configuration ne supprime pas ses équipements.
+- Les installations sans onduleur supplémentaire et avec une seule batterie ne changent pas.
+
+### Support
+- **Bouton « Générer un fichier de diagnostic »** dans la configuration du plugin : un fichier `.json` à joindre à toute demande d'aide, avec l'environnement, la découverte, les réponses brutes de la Solar API de chaque onduleur (principal et supplémentaires) et l'inventaire des équipements. Aucune donnée sensible : adresses remplacées par des alias (y compris sous la forme `192_168_1_51` des identifiants d'équipements), numéros de série remplacés par un code, mots de passe absents.
+
 ## 1.0.0 — 2026-11-05
 
 Première version stable.
