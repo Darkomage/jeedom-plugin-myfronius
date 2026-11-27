@@ -10,7 +10,7 @@ Le plugin s'adresse avant tout à celles et ceux qui veulent **tirer parti de le
 
 ### Ce que fait le plugin
 
-- **Lecture de l'installation** par la Solar API Fronius : les quatre flux de puissance du site (production, maison, réseau, batterie), le **surplus disponible** et le surplus batterie incluse, des **tendances** (moyennes 1 / 5 / 15 min et pente) pour décider sans yo-yo, les **énergies du jour** avec les taux d'autoconsommation et d'autonomie, l'état détaillé de la batterie, les mesures de chaque onduleur et de chaque Smart Meter. Les équipements et leurs commandes sont créés automatiquement selon ce qui est détecté.
+- **Lecture de l'installation** par la Solar API Fronius : les quatre flux de puissance du site (production, maison, réseau, batterie), le **surplus disponible** et le surplus batterie incluse, des **tendances** (moyennes 1 / 5 / 15 min et pente) pour décider sans yo-yo, les **énergies du jour** avec les taux d'autoconsommation et d'autonomie, l'état détaillé de la batterie, les mesures de chaque onduleur et de chaque Smart Meter, y compris avec plusieurs onduleurs sur des adresses IP différentes. Les équipements et leurs commandes sont créés automatiquement selon ce qui est détecté.
 - **Charges pilotées sur le surplus**, sans scénario : vous désignez les commandes Jeedom d'un appareil (de n'importe quel plugin) et le plugin l'allume et l'éteint selon le surplus, avec priorités, délais, durées minimales, prise en compte de la batterie et formule d'autorisation.
 - **Pilotage de la batterie** par Modbus TCP (optionnel) : bloquer la décharge pour la soirée, bloquer la charge pour laisser le surplus aux consommateurs, forcer une charge en heures creuses, régler la réserve minimale.
 - **Bornes Fronius Wattpilot** : état en direct, changement de mode (Défaut, Éco, Prochain trajet), forçage, et réglages depuis Jeedom (courant maximal, énergie ou distance du prochain trajet, heure de départ, consommation du véhicule).
@@ -24,7 +24,7 @@ Le plugin s'adresse avant tout à celles et ceux qui veulent **tirer parti de le
 
 | Matériel | Support |
 |----------|---------|
-| **Onduleurs Fronius** | Tout onduleur exposant la **Solar API V1** : GEN24 (Symo, Primo, Verto), SnapINverter (Symo, Primo, Symo Hybrid…). Plusieurs onduleurs sur le même Datamanager sont gérés. |
+| **Onduleurs Fronius** | Tout onduleur exposant la **Solar API V1** : GEN24 (Symo, Primo, Verto), SnapINverter (Symo, Primo, Symo Hybrid…). Plusieurs onduleurs sur le même Datamanager sont gérés, ainsi que des onduleurs ayant chacun leur propre adresse IP (voir [Plusieurs onduleurs, plusieurs batteries](#plusieurs-onduleurs-plusieurs-batteries)). |
 | **Smart Meter** | Smart Meter Fronius déclaré dans l'onduleur (au point d'injection ou en branche consommation), un ou plusieurs. Sans Smart Meter, les énergies réseau du jour sont estimées. |
 | **Batterie** | Toute batterie vue par l'onduleur dans la Solar API (Fronius Reserva, BYD HVS/HVM…). Le pilotage demande en plus le Modbus TCP SunSpec de l'onduleur (GEN24, Symo Hybrid). |
 | **Bornes de recharge** | **Fronius Wattpilot** (Go, Home, Flex) uniquement à ce jour, voir ci-dessous. |
@@ -66,17 +66,34 @@ Accessible via **Plugins > Gestion des plugins > MyFronius > Configuration** (ic
 | Paramètre | Description | Valeur par défaut |
 |-----------|-------------|-------------------|
 | **Adresse de l'onduleur** | Adresse IP ou nom DNS de l'onduleur sur le réseau local (`http://` ajouté automatiquement si absent) | — |
+| **Onduleurs supplémentaires (IP)** | Adresses d'autres onduleurs Fronius ayant leur propre Solar API (par exemple un Primo à côté d'un GEN24), **une par ligne** (virgules, points-virgules et espaces acceptés). Voir [Plusieurs onduleurs, plusieurs batteries](#plusieurs-onduleurs-plusieurs-batteries) | vide |
 | **Cadence de lecture (s)** | Intervalle entre deux lectures de l'onduleur (5 à 60 s ; au-delà, les énergies du jour ne pourraient plus être calculées et la consigne batterie expirerait entre deux lectures) | `15` |
 | **Pilotage de la batterie (Modbus TCP)** | Active l'écriture des consignes batterie ; port et unit ID Modbus en dessous | `Désactivé`, `502`, `1` |
 | **Port socket démon** | Port TCP utilisé en interne par le démon Python | `55010` |
 | **Pause des charges au branchement d'une voiture (s)** | Durée pendant laquelle les charges pilotées automatiques restent éteintes après le branchement d'une voiture sur une Wattpilot (0 = désactivé) | `300` |
 | **Mode commandes par défaut** | Mode appliqué aux nouveaux équipements lors de la synchronisation | `standard` |
 
-Modifier l'adresse, la cadence, le port socket ou le pilotage Modbus redémarre le démon s'il tourne, une seule fois à la fin de la sauvegarde, avec tous les paramètres enregistrés.
+Modifier l'adresse, les onduleurs supplémentaires, la cadence, le port socket ou le pilotage Modbus redémarre le démon s'il tourne, une seule fois à la fin de la sauvegarde, avec tous les paramètres enregistrés.
 
 ### Bouton « Tester la connexion »
 
 Vérifie l'accès à l'onduleur avec les paramètres saisis et affiche la **version de la Solar API**, le **mode du site** (par exemple `bidirectional` avec une batterie), et la **présence d'un Smart Meter et d'une batterie**. **L'adresse saisie est enregistrée si le test réussit** (les autres paramètres, comme la cadence ou le port, doivent être enregistrés avec le bouton **Sauvegarder**), et le démon est démarré s'il ne tourne pas encore.
+
+Avec des onduleurs supplémentaires, le test interroge **chaque adresse** du champ **Onduleurs supplémentaires (IP)** telle que saisie, même avant de sauvegarder (elle n'est pas enregistrée par le test) : le résultat de l'onduleur principal est suivi d'une ligne par onduleur supplémentaire, en vert s'il répond, en rouge avec la raison sinon.
+
+### Bouton « Générer un fichier de diagnostic »
+
+Génère et télécharge un fichier `.json` qui décrit l'installation, à **joindre à toute demande d'aide** (forum Community ou support) : un seul fichier suffit, le support n'a pas besoin d'accéder à votre installation. Il contient :
+
+- l'**environnement** : versions du plugin, de Jeedom, de PHP et de Python, état du démon, paramètres du plugin (cadence, Modbus, niveau de log…) ;
+- la **découverte** enregistrée lors de la dernière synchronisation ;
+- les **réponses brutes de la Solar API** de chaque onduleur configuré, principal et supplémentaires (version de l'API, flux, onduleurs, datamanager, appareils actifs, compteurs, stockage, mesures de chaque onduleur), avec pour chaque requête le code HTTP, la durée et l'erreur éventuelle ; une requête en échec n'empêche pas les suivantes ;
+- si le pilotage de la batterie est activé, la même **lecture Modbus** que le bouton « Tester Modbus » ;
+- l'**inventaire des équipements** du plugin, avec leurs commandes et leurs valeurs courantes.
+
+**Aucune donnée sensible n'y figure** : les adresses des onduleurs et des bornes sont remplacées par des alias (`host_1`, `host_2`…, `wattpilot_1`…), y compris dans le texte des réponses et des messages d'erreur et dans les identifiants d'équipements qui contiennent une adresse (forme `192_168_1_51`) ; les autres adresses IP et MAC sont masquées ; les numéros de série sont remplacés par un code court (`id_…`), le même pour un appareil d'un fichier à l'autre, dont on ne peut pas retrouver le numéro ; les mots de passe des bornes et la clé API n'y sont pas.
+
+Le fichier est construit avec les paramètres **enregistrés** (penser à **Sauvegarder** avant), en lecture seule : il n'envoie aucune consigne à la batterie ni aucun ordre aux bornes. La génération prend quelques secondes, jusqu'à une minute si un onduleur ne répond pas.
 
 ---
 
@@ -92,6 +109,8 @@ Le plugin interroge l'onduleur, détermine la structure réelle de l'installatio
 | **Batterie** | État de charge, mode, sens, estimations de temps, mesures électriques. Créé si une batterie est détectée. |
 | **Onduleur N** | Données techniques de chaque onduleur (AC, DC par MPPT, énergie totale, état). Un équipement par onduleur. |
 | **Smart Meter N** | Mesures par phase et compteurs absolus. Un équipement par Smart Meter. |
+| **Onduleur « adresse »** | Un équipement par onduleur de chaque onduleur supplémentaire configuré (voir [Plusieurs onduleurs, plusieurs batteries](#plusieurs-onduleurs-plusieurs-batteries)). |
+| **Groupe batterie « adresse » n** | Un équipement en lecture seule par groupe de batteries, créé seulement quand l'installation en compte au moins deux. |
 | **Borne N** | Borne Wattpilot ajoutée manuellement (bouton **Ajouter une borne**, voir plus bas). Un équipement par borne. |
 | **Charge N** | Charge pilotée ajoutée manuellement (bouton **Ajouter une charge**, voir plus bas). Un équipement par charge. |
 
@@ -361,6 +380,43 @@ Ces libellés peuvent évoluer d'une version à l'autre : dans un scénario, tes
 
 ---
 
+## Plusieurs onduleurs, plusieurs batteries
+
+Une installation peut comporter plusieurs onduleurs Fronius qui ont chacun leur propre Solar API : par exemple un GEN24 avec batterie et, à côté, un Primo classique sur une autre adresse IP. Le plugin sait les lire tous.
+
+### Déclarer les onduleurs supplémentaires
+
+Dans la configuration du plugin, saisir leurs adresses dans **Onduleurs supplémentaires (IP)**, une par ligne, puis **Sauvegarder** (le démon redémarre et les équipements sont resynchronisés). L'**onduleur principal** reste celui du champ **Adresse de l'onduleur** : c'est lui qui porte le Smart Meter. Une adresse déjà présente (y compris celle de l'onduleur principal) est ignorée. Le bouton **Tester la connexion** vérifie chaque adresse (voir plus haut).
+
+**Une adresse IP fixe (ou réservée dans la box) est fortement conseillée** pour chaque onduleur : l'adresse sert d'identifiant aux équipements. Saisir l'adresse IP plutôt qu'un nom (par exemple `primo.lan`) : la résolution d'un nom n'est pas bornée par le délai de réponse de 3 s d'un onduleur supplémentaire et peut ralentir chaque lecture si le serveur de noms tarde.
+
+### Ce que le plugin crée
+
+- Un équipement **Onduleur « adresse »** par onduleur de chaque onduleur supplémentaire, avec les commandes habituelles d'un onduleur et une commande **Communication** (binaire) : 1 quand l'onduleur répond, 0 sinon. Les Smart Meters éventuels d'un onduleur supplémentaire sont ignorés.
+- Dès que l'installation compte **au moins deux groupes de batteries** (plusieurs batteries sur un onduleur, ou une batterie sur chacun de deux onduleurs), un équipement **Groupe batterie « adresse » n** par groupe, en **lecture seule** : état de charge, puissance, sens, en charge, tension, courant, température, capacités et **Communication**. Avec une seule batterie en tout, rien ne change : seul l'équipement **Batterie** existe.
+
+### Ce qui est agrégé
+
+Le **Site PV** et l'équipement **Batterie** représentent **toute l'installation** :
+
+- **production PV** = somme de tous les onduleurs ; **puissance batterie** = somme de tous les groupes ; **état de charge** = moyenne pondérée par la capacité des groupes (moyenne simple si une capacité est inconnue) ; **maison** = production + réseau − batterie ;
+- les taux d'autonomie et d'autoconsommation, les surplus, les tendances, les énergies du jour, les **charges pilotées**, les bornes et le widget **Site PV** utilisent ces valeurs agrégées ;
+- le **réseau** vient de l'**onduleur principal seulement** (c'est lui qui lit le Smart Meter), ainsi que le mode secours et le mode du site.
+
+### Ce qui reste limité à l'onduleur principal
+
+Le **pilotage de la batterie par Modbus** ne concerne que la batterie de l'onduleur principal ; les groupes des autres onduleurs ne sont jamais pilotés. Si l'onduleur principal n'a pas de batterie lui-même, les commandes de pilotage de l'équipement **Batterie** ne sont pas créées (les autres commandes de la batterie agrégée le sont).
+
+### À savoir
+
+- **Un onduleur supplémentaire qui dort la nuit est normal.** Le Datamanager de certains onduleurs s'éteint avec le soleil : sa production vaut alors 0 W, sa commande **Communication** passe à 0, un seul message est écrit dans le log à la perte puis un au retour, et l'onduleur est relu une fois par minute. La commande **Communication onduleur OK** du Site PV n'est pas touchée : elle ne concerne que l'onduleur principal.
+- **Changer l'adresse IP d'un onduleur crée de nouveaux équipements** : l'historique des anciens n'est pas repris dans les nouveaux, et les scénarios qui pointaient sur eux sont à refaire.
+- **Retirer une adresse de la configuration ne supprime pas ses équipements** s'il avait déjà été découvert une fois : ils gardent leur dernière valeur et sont à supprimer à la main.
+- Un stockage qui ne répond pas lors d'une synchronisation garde les groupes de batteries de la synchronisation précédente, et le plugin la refait 5 minutes plus tard. Sans synchronisation précédente (premier démarrage), le groupe peut apparaître une fois sous le nom **Groupe batterie « adresse » pf**, sans valeurs ; après une synchronisation où le stockage répond, le groupe réapparaît sous son identifiant normal : supprimer à la main l'équipement `pf`.
+- Un onduleur supplémentaire qui ne répond pas au moment de la synchronisation garde ses équipements ; le plugin retente de le découvrir toutes les 5 minutes. De même s'il répond sans encore présenter ses onduleurs (Datamanager réveillé avant eux) : ses équipements continuent d'être alimentés jusqu'à une découverte complète.
+
+---
+
 ## Conventions de signe
 
 Le plugin convertit les signes de l'API Fronius en conventions **lisibles dans un scénario** :
@@ -512,6 +568,8 @@ Pendant une coupure, le Smart Meter est hors ligne : le plugin affiche le résea
 
 ## Problèmes connus
 
+Pour toute demande d'aide, joindre le **fichier de diagnostic** (bouton **Générer un fichier de diagnostic** de la configuration du plugin, voir [Configuration globale](#configuration-globale)) : il donne au support les réponses réelles de vos onduleurs, sans aucune donnée sensible.
+
 ### Solar API désactivée sur GEN24
 
 Sur les GEN24 avec un firmware récent, la Solar API est **désactivée par défaut**. Le test de connexion échoue alors (erreur de connexion ou page introuvable) bien que l'onduleur soit joignable sur son interface web. Activer la Solar API dans l'interface de l'onduleur : **Communication > Solar API**, puis relancer le test.
@@ -521,6 +579,10 @@ Sur les GEN24 avec un firmware récent, la Solar API est **désactivée par déf
 Certains onduleurs se mettent en **veille la nuit** et cessent de répondre à la Solar API (ou répondent par une erreur). La commande **Communication onduleur OK** passe alors à faux jusqu'au lever du jour, et les valeurs restent figées sur leur dernière lecture. Ce comportement est normal : les énergies du jour reprennent correctement au réveil de l'onduleur. Dans un scénario, éviter de considérer une communication en échec comme une panne sans tenir compte de l'heure. Les charges pilotées en automatique restent éteintes pendant la veille (données indisponibles).
 
 Sur une installation avec batterie, l'onduleur reste généralement actif la nuit (la batterie alimente la maison) et ce problème ne se pose pas.
+
+### Onduleur supplémentaire sans valeurs, équipements en double
+
+Un onduleur supplémentaire à 0 W la nuit, avec **Communication** à 0, est normal ; des équipements en double après un changement d'adresse IP ou un groupe `pf` sans valeurs sont également attendus : voir [Plusieurs onduleurs, plusieurs batteries](#plusieurs-onduleurs-plusieurs-batteries). Si l'onduleur supplémentaire reste muet en plein jour, vérifier son adresse avec **Tester la connexion** et que la Solar API y est activée.
 
 ### Pérennité de la Solar API sur GEN24
 
