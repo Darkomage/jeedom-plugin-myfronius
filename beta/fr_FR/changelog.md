@@ -6,6 +6,8 @@
 
 > Historique des versions du plugin MyFronius.
 
+## 1.3.1-beta — 2026-12-07
+
 ## 1.3.0-beta — 2026-12-07
 
 Version issue des retours d'utilisateurs : décharger la batterie vers le réseau, faire profiter une charge de la batterie, et choisir qui passe en premier entre la borne et les charges.

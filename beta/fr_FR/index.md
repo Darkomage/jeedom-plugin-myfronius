@@ -545,6 +545,8 @@ Dans la page de l'équipement Site PV, section **Widget** :
 | **Énergies du jour** | Afficher ou masquer la ligne production / consommation / export du jour |
 | **Modes** | Afficher ou masquer les pastilles d'état |
 
+Le widget respecte aussi l'option **Afficher** de chaque commande (onglet **Commandes** des équipements) : une valeur, une tuile ou une pastille n'apparaît que si sa commande est affichée, et un bouton que si son action l'est. Cela vaut pour les commandes du Site PV (production, maison, réseau, indicateurs, énergies du jour, pastilles « mode », « secours » et « communication » : commandes **Mode site**, **Mode secours actif** et **Communication onduleur OK**), de la batterie (état de charge, mode, pilotage − / + limité aux modes dont l'action est affichée), des charges pilotées et des bornes. Les commandes **Mode site** et **Mode secours actif** sont créées non affichées : cochez **Afficher** pour voir leurs pastilles.
+
 ## Widget « Borne »
 
 ![Widget Borne](images/widget-borne.png)
@@ -553,8 +555,10 @@ Chaque borne a aussi son widget, sur le dashboard et sur le mobile, qui remplace
 
 1. **État** : puissance de charge (avec le nombre de phases en charge), état de la voiture et énergie de la session.
 2. **Mode** et **forçage** en boutons : un clic envoie l'ordre, le bouton actif suit la borne.
-3. **Réglages**, avec les valeurs lues sur la borne : curseur de courant max (borné à la limite d'installation de la borne), énergie et distance du prochain trajet, heure de départ, consommation du véhicule. Énergie et distance sont deux expressions du même réglage : modifier l'une recalcule l'autre tout de suite avec la consommation, et la borne confirme dans la seconde. Un champ se valide par Entrée ou en le quittant ; tant que vous y êtes, il n'est pas écrasé par une mise à jour de la borne. Sans consommation renseignée, le champ distance est désactivé.
+3. **Réglages**, avec les valeurs lues sur la borne : curseur de courant max (borné à la limite d'installation de la borne), priorité par rapport aux charges pilotées, réglages du mode Éco (charge sur surplus, seuil de démarrage, limite batterie), énergie et distance du prochain trajet, heure de départ, consommation du véhicule. Énergie et distance sont deux expressions du même réglage : modifier l'une recalcule l'autre tout de suite avec la consommation, et la borne confirme dans la seconde. Un champ se valide par Entrée ou en le quittant ; tant que vous y êtes, il n'est pas écrasé par une mise à jour de la borne. Sans consommation renseignée, le champ distance est désactivé.
 4. **Pastilles** : liaison (« connectée », **HORS LIGNE** en rouge), raison de l'état de la borne en clair (« surplus PV », « forçage arrêt », « attente trajet »…), courant autorisé.
+
+Comme le widget Site PV, il respecte l'option **Afficher** de chaque commande : un réglage, un bouton de mode ou de forçage n'apparaît que si son action est affichée (masquez par exemple les quatre réglages du prochain trajet pour retirer tout le bloc), une tuile ou une pastille que si son information l'est (**Énergie de la session**, **État voiture**, **Connexion borne**, **Raison de l'état**, **Courant autorisé** ; ces deux dernières sont créées non affichées).
 
 Le bloc réglages n'apparaît qu'une fois les commandes de réglage créées : après une mise à jour du plugin, enregistrez la borne (ou **Régénérer les commandes**) si elles manquent. Largeur conseillée : 320 px (valeur posée à la création d'une borne).
 
