@@ -11,9 +11,10 @@ Le plugin s'adresse avant tout à celles et ceux qui veulent **tirer parti de le
 ### Ce que fait le plugin
 
 - **Lecture de l'installation** par la Solar API Fronius : les quatre flux de puissance du site (production, maison, réseau, batterie), le **surplus disponible** et le surplus batterie incluse, des **tendances** (moyennes 1 / 5 / 15 min et pente) pour décider sans yo-yo, les **énergies du jour** avec les taux d'autoconsommation et d'autonomie, l'état détaillé de la batterie, les mesures de chaque onduleur et de chaque Smart Meter, y compris avec plusieurs onduleurs sur des adresses IP différentes. Les équipements et leurs commandes sont créés automatiquement selon ce qui est détecté.
-- **Charges pilotées sur le surplus**, sans scénario : vous désignez les commandes Jeedom d'un appareil (de n'importe quel plugin) et le plugin l'allume et l'éteint selon le surplus, avec priorités, délais, durées minimales, prise en compte de la batterie et formule d'autorisation.
-- **Pilotage de la batterie** par Modbus TCP (optionnel) : bloquer la décharge pour la soirée, bloquer la charge pour laisser le surplus aux consommateurs, forcer une charge en heures creuses, régler la réserve minimale.
-- **Bornes Fronius Wattpilot** : état en direct, changement de mode (Défaut, Éco, Prochain trajet), forçage, et réglages depuis Jeedom (courant maximal, énergie ou distance du prochain trajet, heure de départ, consommation du véhicule).
+- **Charges pilotées sur le surplus**, sans scénario : vous désignez les commandes Jeedom d'un appareil (de n'importe quel plugin) et le plugin l'allume et l'éteint selon le surplus, avec priorités (y compris par rapport aux bornes), délais, durées minimales, prise en compte de la batterie (jusqu'à fonctionner sur la batterie au-dessus d'un seuil de charge) et formule d'autorisation.
+- **Pilotage de la batterie** par Modbus TCP (optionnel) : bloquer ou limiter la décharge pour la soirée, bloquer la charge pour laisser le surplus aux consommateurs, forcer une charge en heures creuses, forcer la décharge vers le réseau jusqu'à un seuil de charge, régler la réserve minimale.
+- **Bornes Fronius Wattpilot** : état en direct, changement de mode (Défaut, Éco, Prochain trajet), forçage, et réglages depuis Jeedom (courant maximal, énergie ou distance du prochain trajet, heure de départ, consommation du véhicule, réglages du mode Éco).
+- **Réglages par commande** : priorités, seuils et options des charges, des bornes et de la batterie sont modifiables depuis vos scénarios.
 - **Widgets dédiés** pour le Site PV et pour chaque borne, sur le dashboard et le mobile.
 
 | Widget Borne | Widget Onduleur |
@@ -70,7 +71,7 @@ Accessible via **Plugins > Gestion des plugins > MyFronius > Configuration** (ic
 | **Cadence de lecture (s)** | Intervalle entre deux lectures de l'onduleur (5 à 60 s ; au-delà, les énergies du jour ne pourraient plus être calculées et la consigne batterie expirerait entre deux lectures) | `15` |
 | **Pilotage de la batterie (Modbus TCP)** | Active l'écriture des consignes batterie ; port et unit ID Modbus en dessous | `Désactivé`, `502`, `1` |
 | **Port socket démon** | Port TCP utilisé en interne par le démon Python | `55010` |
-| **Pause des charges au branchement d'une voiture (s)** | Durée pendant laquelle les charges pilotées automatiques restent éteintes après le branchement d'une voiture sur une Wattpilot (0 = désactivé) | `300` |
+| **Pause des charges au branchement d'une voiture (s)** | Durée pendant laquelle les charges pilotées automatiques restent éteintes après le branchement d'une voiture sur une Wattpilot (0 = désactivé) ; seulement les charges qui ne passent pas avant la borne (voir [Priorité des bornes et des charges](#charges-pilotées)) | `300` |
 | **Mode commandes par défaut** | Mode appliqué aux nouveaux équipements lors de la synchronisation | `standard` |
 
 Modifier l'adresse, les onduleurs supplémentaires, la cadence, le port socket ou le pilotage Modbus redémarre le démon s'il tourne, une seule fois à la fin de la sauvegarde, avec tous les paramètres enregistrés.
@@ -304,6 +305,15 @@ Réglages, écrits sur la borne comme depuis l'application (présentés avec leu
 | **Heure du trajet** | texte `HH:MM` | Heure de départ (fin de charge demandée), par exemple `07:30` ; `7h30` et `07:30:00` sont acceptés |
 | **Consommation véhicule** | 5 à 40 kWh/100 km | Consommation du véhicule, utilisée pour la conversion kilomètres ↔ énergie (par l'application comme par le plugin) |
 
+Réglages du mode Éco et du plugin, utilisables dans les scénarios :
+
+| Action | Valeur | Description |
+|--------|--------|-------------|
+| **Régler la limite batterie surplus** | 0 à 100 % | Écrit la **Limite batterie surplus** sur la borne |
+| **Régler le seuil de démarrage surplus** | 0 à 10 000 W | Écrit le **Seuil de démarrage surplus** sur la borne |
+| **Régler la charge sur surplus** | Non / Oui | Active ou non la **Charge sur surplus** sur la borne |
+| **Régler la priorité** | 0 à 20 | Priorité de la borne par rapport aux charges pilotées (réglage du plugin, non envoyé à la borne ; info **Priorité**) : voir *Priorité des bornes et des charges* |
+
 Les trois réglages du trajet ne changent pas le mode : passez la borne en **Prochain trajet** pour qu'elle les applique. Une valeur hors de ces plages est ramenée dans la plage ; une valeur invalide (heure `25:00`, texte) est ignorée et signalée dans le log `myfronius_daemon`.
 
 Chaque changement d'état de la voiture est journalisé dans le log `myfronius_daemon` (niveau info) avec le diagnostic de la borne à cet instant : raison, charge autorisée, courant autorisé, code d'erreur, compteur de redémarrages, temps depuis le démarrage, phases, transaction et énergie de session. Un « absente » inattendu s'explique ainsi après coup : session remise à zéro = câble réellement débranché puis rebranché ; session conservée et raison « PhaseSwitch » ou « FallbackAwattar » = pause normale du mode Éco.
@@ -333,14 +343,15 @@ Et les règles de pilotage :
 | Paramètre | Rôle | Défaut |
 |-----------|------|--------|
 | **Puissance nominale** | Puissance absorbée quand la charge est allumée | — |
-| **Priorité** | 1 = servie en premier quand le surplus apparaît, délestée en dernier en cas de déficit | 10 |
+| **Priorité** | 1 = servie en premier quand le surplus apparaît, délestée en dernier en cas de déficit. Se compare aussi à celle des bornes Wattpilot (voir *Priorité des bornes et des charges*) | 10 |
 | **Priorité au repos** | Priorité appliquée tant que la charge est allumée mais que sa puissance mesurée est nulle (thermostat du ballon coupé, cycle terminé…) : elle cède sa place aux autres charges (avec une valeur élevée, elle est délestée en premier en cas de déficit). Ne s'active que si une commande de puissance est renseignée et renvoie un nombre | vide (désactivé) |
 | **Marge de surplus** | Allumage si le surplus atteint nominale × marge (130 % : 2 600 W de surplus pour 2 000 W). Entre 50 et 500 % : une valeur hors plage est ramenée à la borne la plus proche à la sauvegarde, une valeur vide, nulle ou négative remplacée par 130 % | 130 % |
 | **Délai avant allumage** | Le surplus doit rester suffisant pendant ce délai | 60 s |
 | **Délai avant extinction** | L'import réseau (ou la décharge de la batterie au-delà du budget) doit dépasser la tolérance pendant ce délai avant d'éteindre | 120 s |
 | **Marche minimum** / **Arrêt minimum** | Anti-cycling | 300 s / 300 s |
 | **Tolérance d'import** | Import réseau toléré sans éteindre (bruit de mesure). S'applique aussi à la décharge de la batterie, en plus du budget accordé par la marge | 50 W |
-| **Peut utiliser la charge batterie** | À l'allumage, décide sur le surplus batterie incluse (export + puissance de charge de la batterie) : la charge passe avant la charge de la batterie. Ne l'autorise jamais à décharger la batterie | Non |
+| **Peut utiliser la charge batterie** | À l'allumage, décide sur le surplus batterie incluse (export + puissance de charge de la batterie) : la charge passe avant la charge de la batterie. Ne l'autorise pas à décharger la batterie (seul le **Seuil de décharge batterie** ci-dessous le permet) | Non |
+| **Seuil de décharge batterie** | Niveau de charge de la batterie (%) au-dessus duquel la charge peut démarrer et fonctionner **sur la batterie**, sans surplus. 0 = désactivé. Voir *Seuil de décharge batterie* ci-dessous | 0 (désactivé) |
 | **Mode** | Automatique, forcé marche, forcé arrêt. Appliqué immédiatement, sans Sauvegarder, comme les actions et le widget : une sauvegarde de la page ne modifie jamais le mode (elle n'annule donc pas un forçage fait entre-temps par le widget ou un scénario) | auto |
 
 Fonctionnement : à chaque cycle du démon, les charges allumées sont examinées de la moins prioritaire à la plus prioritaire (délestage), puis les charges éteintes de la plus prioritaire à la moins prioritaire. Éteindre une charge dont la puissance mesurée est nulle ne libère rien : la suivante peut s'éteindre dans la foulée. Une charge éteinte s'allume quand le surplus moyen sur 1 min dépasse sa nominale × marge depuis au moins le délai d'allumage, et que l'arrêt minimum est écoulé. Une charge allumée s'éteint quand l'**import réseau** dépasse la tolérance, ou quand la **décharge de la batterie** dépasse le budget accordé par la marge plus la tolérance (moyennes sur 1 min), depuis le délai d'extinction et une fois la marche minimum écoulée. La décharge compte : sinon, avec une batterie, l'onduleur la viderait pour alimenter la charge sans jamais importer.
@@ -352,6 +363,22 @@ Valeurs hors plage : à la sauvegarde, les délais, durées minimales, la tolér
 **Commande introuvable** (commande renommée ou supprimée, formule d'autorisation qui ne s'évalue plus) : raison « commande introuvable (vérifier la configuration) » et avertissement dans le log (une fois, puis au retour à la normale). La charge reste pilotée autant que possible : forçages actifs, état pris sur le dernier ordre et puissance sur la nominale si ces commandes manquent, action supplémentaire introuvable simplement ignorée. Une autorisation non évaluable compte comme **interdite** : la charge s'éteint. Seule l'absence de **Allumer** ou **Éteindre** empêche de la piloter. Sans puissance nominale, les forçages fonctionnent mais aucun allumage automatique n'a lieu (« puissance nominale manquante »).
 
 **Données du site indisponibles** (onduleur injoignable, équipement Site PV désactivé, ou plus rien reçu du démon depuis 3 cycles et au moins 3 minutes : démon arrêté ou bloqué) : les flux lus sont figés, le plugin ne décide donc plus sur eux. Aucune charge automatique ne s'allume, et une charge automatique allumée s'éteint une fois le délai d'extinction écoulé, sans attendre la marche minimum ; raison « données du site indisponibles ». Les charges forcées en marche ne sont pas touchées. Le pilotage normal reprend avec les premières données.
+
+**Seuil de décharge batterie** : avec une valeur supérieure à 0, une charge (un chauffe-eau par exemple) peut fonctionner sur la batterie tant que son niveau de charge reste au-dessus du seuil, même sans surplus.
+
+- Au-dessus du seuil, la charge **peut démarrer sans surplus** (si le réseau n'importe pas déjà) et la décharge de la batterie ne l'éteint pas. L'**import réseau** l'éteint toujours : la batterie seule doit pouvoir l'alimenter.
+- Réglez le seuil **au-dessus de la réserve minimale** réglée dans l'onduleur : sous cette réserve, l'onduleur ne décharge plus la batterie et la charge importerait.
+- Si la batterie ne peut pas alimenter la charge (réserve de l'onduleur, pilotage de la batterie en maintien, décharge limitée ou charge forcée, charge plus puissante que la décharge possible), la charge s'éteint sur l'import ; après un tel **échec**, elle n'est plus démarrée sur la batterie pendant **30 minutes** (raison « surplus insuffisant »). Le démarrage sur surplus reste possible et lève cette attente, tout comme le passage sous le seuil.
+- Le niveau lu est l'état de charge de l'équipement Batterie (agrégé s'il y a plusieurs batteries). Sous le seuil, la charge reprend le fonctionnement habituel (surplus, budget de décharge) ; elle ne redevient « sur batterie » qu'à **seuil + 2 %**. Niveau inconnu : le seuil est ignoré.
+- Une charge sur batterie **ne fait pas délester une charge plus prioritaire** : sa puissance est retranchée de la décharge que voient les charges plus prioritaires.
+- Sans commande de **puissance mesurée**, la puissance nominale est retranchée dès que la charge est allumée (une charge à seuil forcée en marche l'est aussi) : pour les charges à seuil, renseignez une commande de puissance, le décompte sera exact.
+
+**Priorité des bornes et des charges** : les bornes Wattpilot ont aussi une **Priorité** (page de l'équipement, commande **Priorité**), partagée avec le champ des charges. **0** (défaut) = la borne passe **avant toutes les charges**, comme avant. Une charge de priorité P passe avant une borne de priorité Pc si P est plus petit que Pc ; à égalité, la borne passe d'abord.
+
+- La **pause au branchement** (voir la note sur les bornes plus bas) ne concerne que les charges qui ne passent pas avant la borne ; chaque borne a sa propre pause.
+- **Puissance cédable** : une charge qui passe avant une borne en cours de charge en mode **Éco**, avec « Charge sur surplus » active et sans forçage, peut démarrer en comptant la puissance de cette borne comme du surplus : la borne se réajuste ensuite sur l'export restant. Un **import transitoire** est possible le temps que la borne baisse son courant ou se mette en pause (courant minimal) ; il est couvert par le **délai avant extinction**.
+
+**Réglages par commande** (pour vos scénarios) : chaque charge expose les informations **Priorité**, **Peut utiliser la batterie** et **Seuil de décharge batterie**, et les actions **Régler la priorité**, **Régler usage batterie** et **Régler le seuil de décharge batterie**. Elles modifient la configuration de l'équipement (comme la page) et le pilotage en tient compte aussitôt. Sur les équipements existants, ces commandes (comme celles de la batterie et des bornes ci-dessus) apparaissent après la prochaine **synchronisation** (bouton Synchroniser).
 
 Commandes de la charge : **Puissance**, **État**, **Mode** (`auto`, `on`, `off`), **Raison** (pourquoi la charge est dans cet état, voir ci-dessous), **Énergie absorbée du jour**, et les actions **Automatique**, **Forcer la marche**, **Forcer l'arrêt**, **Mode précédent / suivant**.
 
@@ -366,17 +393,18 @@ Valeurs de **Raison** :
 | arrêt mini / marche mini | Durée minimale d'arrêt ou de marche pas encore écoulée |
 | délai avant extinction | Import ou décharge au-delà de la tolérance, attente du délai avant extinction |
 | en marche (surplus) | Charge allumée, surplus suffisant |
+| en marche (batterie) | Charge allumée sur la batterie, dont le niveau dépasse le seuil de décharge de la charge |
 | import réseau ou décharge batterie | Extinction sur déficit |
 | lecture seule | Pas de commandes Allumer / Éteindre : la charge est seulement affichée |
 | stabilisation après une autre bascule | Une autre charge vient de basculer (une bascule automatique par minute) |
 | commande introuvable (vérifier la configuration) | Commande renommée ou supprimée, formule non évaluable |
 | puissance nominale manquante | Pas d'allumage automatique sans puissance nominale |
-| priorité à la borne (voiture branchée) | Pause des charges quand la borne démarre une charge ou qu'une voiture est branchée |
+| priorité à la borne (voiture branchée) | Pause des charges qui ne passent pas avant la borne (priorité de la borne et des charges ci-dessus), quand elle démarre une charge ou qu'une voiture est branchée |
 | données du site indisponibles | Onduleur injoignable, démon arrêté ou Site PV désactivé |
 
 Ces libellés peuvent évoluer d'une version à l'autre : dans un scénario, testez plutôt **État** et **Mode**.
 
-> Les bornes Wattpilot ne sont pas des charges pilotées : elles gèrent elles-mêmes leur surplus en mode Éco. Une borne ne voit que ce qui part au réseau : des charges déjà allumées lui prendraient le surplus sans jamais provoquer d'import, donc sans jamais s'éteindre. **Quand la borne démarre une charge** (état « en charge » depuis tout autre état : reprise du mode Éco après une pause de surplus ou une commutation de phases, départ depuis « en attente ») **ou quand une voiture est branchée** (absente → en attente ou terminé), les charges en automatique sont donc **éteintes immédiatement et laissées à l'arrêt pendant 5 minutes** (réglable dans la configuration du plugin, 0 = désactivé), raison « priorité à la borne ». Elles ne se rallument ensuite que sur l'export restant : le surplus mesuré exclut déjà ce que prend la borne, qui garde ainsi la priorité. Les charges forcées en marche ne sont pas touchées.
+> Les bornes Wattpilot ne sont pas des charges pilotées : elles gèrent elles-mêmes leur surplus en mode Éco. Une borne ne voit que ce qui part au réseau : des charges déjà allumées lui prendraient le surplus sans jamais provoquer d'import, donc sans jamais s'éteindre. **Quand la borne démarre une charge** (état « en charge » depuis tout autre état : reprise du mode Éco après une pause de surplus ou une commutation de phases, départ depuis « en attente ») **ou quand une voiture est branchée** (absente → en attente ou terminé), les charges en automatique **qui ne passent pas avant la borne** sont donc **éteintes immédiatement et laissées à l'arrêt pendant 5 minutes** (réglable dans la configuration du plugin, 0 = désactivé), raison « priorité à la borne ». Elles ne se rallument ensuite que sur l'export restant : le surplus mesuré exclut déjà ce que prend la borne, qui garde ainsi la priorité. Les charges forcées en marche ne sont pas touchées, ni celles qui passent avant la borne (**Priorité** plus petite que celle de la borne, voir *Priorité des bornes et des charges* plus haut) : elles peuvent même compter sur la **puissance cédable** de la borne.
 
 ---
 
@@ -462,10 +490,28 @@ Commandes ajoutées sur l'équipement Batterie :
 | **Bloquer la charge** | action | Le surplus n'est plus stocké, il va au réseau ou à vos consommateurs |
 | **Forcer la charge depuis le réseau** | curseur (W) | Charge à la puissance demandée, réseau compris (heures creuses) ; nécessite « charge de la batterie depuis le réseau public » autorisée dans le web UI Fronius, sinon la charge se limite au PV (voir **Charge réseau autorisée**) |
 | **Limiter la charge** | curseur (W) | Plafonne la puissance de charge |
+| **Forcer la décharge** | curseur (W) | La batterie se décharge à la puissance demandée, le surplus par rapport à la maison partant au réseau (injection) ; voir *Décharge forcée* ci-dessous |
+| **Limiter la décharge** | curseur (W) | Plafonne la puissance de décharge : la batterie continue d'alimenter la maison, dans la limite de ce plafond |
+| **Seuil de décharge forcée** | curseur (%) | Niveau de charge sous lequel la décharge forcée est suspendue ou abandonnée (30 % par défaut) ; même réglage que sur la page de l'équipement |
+| **Action au seuil de décharge** | liste | **Attendre la remontée** (défaut) ou **Revenir en automatique** : ce que devient la décharge forcée au seuil |
 | **Réserve minimale** | curseur (%) | État de charge en dessous duquel la batterie ne se décharge plus ; la valeur la plus haute entre le web UI Fronius et le plugin s'applique. Sans effet en mode secours (l'onduleur l'ignore) : refusée pendant le secours |
-| **Pilotage : mode**, **Pilotage : consigne**, **Pilotage : réserve minimale**, **Pilotage actif**, **Modbus OK** | info | État courant du pilotage ; **Pilotage actif** repasse à 0 quand l'onduleur ne répond plus à la Solar API (la consigne n'est plus renouvelée, l'onduleur revient en automatique après 120 s ; reprise seule au retour) |
+| **Pilotage : mode**, **Pilotage : consigne**, **Pilotage : réserve minimale**, **Pilotage : seuil de décharge forcée**, **Pilotage : action au seuil de décharge**, **Pilotage : décharge suspendue (seuil)**, **Pilotage actif**, **Modbus OK** | info | État courant du pilotage ; **décharge suspendue (seuil)** vaut 1 quand une décharge forcée attend la remontée du niveau de charge ; **Pilotage actif** repasse à 0 quand l'onduleur ne répond plus à la Solar API (la consigne n'est plus renouvelée, l'onduleur revient en automatique après 120 s ; reprise seule au retour) |
 | **Puissance de référence batterie** (expert) | info | `WChaMax` lu par Modbus, base des consignes exprimées en % |
 | **Charge réseau autorisée (Fronius)** | info (masquée) | Réglage du web UI Fronius lu par Modbus : à 0, « Forcer la charge depuis le réseau » ne charge qu'avec le PV (avertissement dans le log du démon) |
+
+**Décharge forcée** (à valider sur votre installation : fonction récente, vérifiez que la batterie se décharge bien vers le réseau à la puissance demandée avant de vous y fier). Le plugin écrit un taux de charge négatif (registre `InWRte`) avec le mode de contrôle « limite de charge » (`StorCtl_Mod` = 1). Plusieurs limites s'appliquent :
+
+- la puissance réellement injectée est plafonnée par la **puissance AC de l'onduleur** et, si vous en avez une, par la **limitation d'injection** réglée dans l'onduleur ou imposée par le gestionnaire de réseau ;
+- une **règle horaire de gestion de la batterie** réglée dans l'onduleur (web UI Fronius) peut entrer en conflit avec la consigne : si la décharge ne se fait pas comme demandé, désactivez ou ajustez ces règles ;
+- la référence du niveau de charge est la batterie de l'**onduleur principal**, celle que Modbus pilote ;
+- les **charges pilotées** ne comptent pas l'énergie de la batterie envoyée au réseau comme du surplus : tant que la décharge forcée est active, sa consigne est retranchée du surplus et de la décharge qu'elles voient (elles ne démarrent pas sur la batterie, et la décharge forcée ne les éteint pas).
+
+**Seuil de décharge forcée** : pour ne pas vider la batterie, la décharge forcée s'arrête sous un niveau de charge réglable (30 % par défaut), sur la page de l'équipement Batterie ou par la commande **Seuil de décharge forcée**. Deux comportements au choix (**Action au seuil**) :
+
+- **Attendre la remontée** (défaut) : le mode reste « décharge forcée » mais est **suspendu** : l'onduleur reprend la main, **Pilotage actif** passe à 0 et **décharge suspendue (seuil)** à 1. La décharge reprend d'elle-même quand le niveau de charge atteint **seuil + 2 %** ; un seuil à 99 % ou plus ne reprend donc jamais ;
+- **Revenir en automatique** : le mode repasse en **gestion automatique** et n'y revient pas seul.
+
+Un niveau de charge **inconnu** (démarrage du démon, lecture manquante) suspend toujours la décharge, quel que soit le comportement choisi : la gestion automatique n'est choisie que sur un niveau mesuré sous le seuil. Une décharge suspendue dont le comportement est changé pour « Revenir en automatique » entre le seuil et le seuil + 2 % reste suspendue ; tout nouvel ordre de mode lève la suspension. Le seuil ne s'applique qu'à la **décharge forcée**, pas à **Limiter la décharge**.
 
 Désactiver le pilotage dans la configuration du plugin **supprime ces commandes** de l'équipement Batterie (et les boutons − / + du widget) : les scénarios qui les utilisent perdent leur référence. Réactivé, elles sont recréées (nouvelles commandes). Une action de pilotage exécutée alors que le pilotage est désactivé échoue avec un message d'erreur.
 
