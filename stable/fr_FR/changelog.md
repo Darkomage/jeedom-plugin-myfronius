@@ -6,6 +6,10 @@
 
 > Historique des versions du plugin MyFronius.
 
+## 1.3.2 — 2026-12-08
+
+- Correction de l'icône.
+
 ## 1.2.0 — 2026-11-27
 
 ### Installations à plusieurs onduleurs
