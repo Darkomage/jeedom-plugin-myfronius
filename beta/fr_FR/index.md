@@ -542,10 +542,10 @@ Dans la page de l'équipement Site PV, section **Widget** :
 | Paramètre | Rôle |
 |-----------|------|
 | **Indicateurs** | Afficher ou masquer la rangée surplus / autonomie / autoconsommation |
-| **Énergies du jour** | Afficher ou masquer la ligne production / consommation / export du jour |
+| **Énergies du jour** | Afficher ou masquer la ligne production / consommation / import / export du jour |
 | **Modes** | Afficher ou masquer les pastilles d'état |
 
-Le widget respecte aussi l'option **Afficher** de chaque commande (onglet **Commandes** des équipements) : une valeur, une tuile ou une pastille n'apparaît que si sa commande est affichée, et un bouton que si son action l'est. Cela vaut pour les commandes du Site PV (production, maison, réseau, indicateurs, énergies du jour, pastilles « mode », « secours » et « communication » : commandes **Mode site**, **Mode secours actif** et **Communication onduleur OK**), de la batterie (état de charge, mode, pilotage − / + limité aux modes dont l'action est affichée), des charges pilotées et des bornes. Les commandes **Mode site** et **Mode secours actif** sont créées non affichées : cochez **Afficher** pour voir leurs pastilles.
+Le widget respecte aussi l'option **Afficher** de chaque commande (onglet **Commandes** des équipements) : une valeur, une tuile ou une pastille n'apparaît que si sa commande est affichée, et un bouton que si son action l'est. Cela vaut pour les commandes du Site PV (production, maison, réseau, indicateurs, énergies du jour, pastilles « mode », « secours » et « communication » : commandes **Mode site**, **Mode secours actif** et **Communication onduleur OK**), de la batterie (état de charge, mode, pilotage − / + limité aux modes dont l'action est affichée), des charges pilotées et des bornes. Les commandes **Mode site** et **Mode secours actif** sont créées non affichées : cochez **Afficher** pour voir leurs pastilles. Toute autre information affichée du Site PV, sans emplacement dédié dans le widget (par exemple **Dernière mise à jour**, **Autonomie du jour**, une pente ou une moyenne), apparaît dans une liste « nom valeur » sous les énergies du jour : décochez **Afficher** pour l'en retirer.
 
 ## Widget « Borne »
 
@@ -558,7 +558,14 @@ Chaque borne a aussi son widget, sur le dashboard et sur le mobile, qui remplace
 3. **Réglages**, avec les valeurs lues sur la borne : curseur de courant max (borné à la limite d'installation de la borne), priorité par rapport aux charges pilotées, réglages du mode Éco (charge sur surplus, seuil de démarrage, limite batterie), énergie et distance du prochain trajet, heure de départ, consommation du véhicule. Énergie et distance sont deux expressions du même réglage : modifier l'une recalcule l'autre tout de suite avec la consommation, et la borne confirme dans la seconde. Un champ se valide par Entrée ou en le quittant ; tant que vous y êtes, il n'est pas écrasé par une mise à jour de la borne. Sans consommation renseignée, le champ distance est désactivé.
 4. **Pastilles** : liaison (« connectée », **HORS LIGNE** en rouge), raison de l'état de la borne en clair (« surplus PV », « forçage arrêt », « attente trajet »…), courant autorisé.
 
-Comme le widget Site PV, il respecte l'option **Afficher** de chaque commande : un réglage, un bouton de mode ou de forçage n'apparaît que si son action est affichée (masquez par exemple les quatre réglages du prochain trajet pour retirer tout le bloc), une tuile ou une pastille que si son information l'est (**Énergie de la session**, **État voiture**, **Connexion borne**, **Raison de l'état**, **Courant autorisé** ; ces deux dernières sont créées non affichées).
+Comme le widget Site PV, il respecte l'option **Afficher** de chaque commande, action comme information :
+
+- une ligne de réglage apparaît si son action (par exemple **Régler le courant**) ou son information (**Courant réglé**) est affichée ; le curseur ou le champ n'apparaît que si l'action l'est, sinon la valeur est donnée en lecture seule. Masquez les réglages du prochain trajet et leurs informations pour retirer tout le bloc ;
+- un bouton de mode ou de forçage est cliquable si son action est affichée (**Choisir le mode**, ou **Défaut** / **Éco** / **Prochain trajet** ; **Mode précédent** et **Mode suivant** ajoutent ‹ et ›), sinon il montre seulement l'état ; le mode et le forçage actifs ne sont signalés que si les informations **Mode** et **Forçage** sont affichées ;
+- une tuile ou une pastille n'apparaît que si son information l'est (**Énergie de la session**, **État voiture**, **Connexion borne**, **Raison de l'état**, **Courant autorisé**), **Phases utilisées** ajoute le nombre de phases sous la puissance ;
+- toute autre information affichée de la borne (par exemple **Énergie totale**, **Charge autorisée**) apparaît dans une liste « nom valeur » sous les réglages.
+
+Après avoir changé l'option **Afficher**, rechargez la page (dashboard, vue, design) : le widget est construit au chargement.
 
 Le bloc réglages n'apparaît qu'une fois les commandes de réglage créées : après une mise à jour du plugin, enregistrez la borne (ou **Régénérer les commandes**) si elles manquent. Largeur conseillée : 320 px (valeur posée à la création d'une borne).
 

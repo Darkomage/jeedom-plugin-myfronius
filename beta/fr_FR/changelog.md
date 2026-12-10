@@ -6,6 +6,10 @@
 
 > Historique des versions du plugin MyFronius.
 
+## 1.3.3 — 2026-12-10
+
+- Correction affichage infos sur les widgets.
+
 ## 1.3.2 — 2026-12-08
 
 - Correction de l'icône.
@@ -67,6 +71,10 @@ Première version publique.
 ### Affichage
 - **Widget « Site PV »** (dashboard et mobile) : flux animés, batterie, charges pilotées, indicateurs et pastilles d'état, boutons de pilotage de la batterie, thèmes clair et sombre.
 - **Widget « Borne »** (dashboard et mobile) : état, mode, forçage et réglages de la borne.
+
+## 1.3.3 — 2026-12-10
+
+- Correction affichage infos sur les widgets.
 
 ## 1.3.2 — 2026-12-08
 
